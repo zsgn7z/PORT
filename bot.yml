@@ -1,0 +1,31 @@
+name: kick-bot
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"   # كل 30 دقيقة (غيّرها إلى */10 لكل 10 دقايق)
+  workflow_dispatch:          # زر تشغيل يدوي للتجربة
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: |
+          pip install -r requirements.txt
+          playwright install --with-deps chromium
+      - name: Run bot
+        run: python bot.py
+        env:
+          RUN_ONCE: "true"
+          KICK_CHANNEL: ${{ vars.KICK_CHANNEL }}
+          DRY_RUN: ${{ vars.DRY_RUN }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          X_API_KEY: ${{ secrets.X_API_KEY }}
+          X_API_SECRET: ${{ secrets.X_API_SECRET }}
+          X_ACCESS_TOKEN: ${{ secrets.X_ACCESS_TOKEN }}
+          X_ACCESS_SECRET: ${{ secrets.X_ACCESS_SECRET }}

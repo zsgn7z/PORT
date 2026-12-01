@@ -1,3 +1,4 @@
-anthropic
 tweepy
+requests
 playwright==1.49.0
+anthropic

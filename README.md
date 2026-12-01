@@ -1,44 +1,38 @@
-# بوت يغرد عن ستريمر كيك
+# بوت يغرد عن ستريمر كيك (مجاني بالكامل)
 
-يتابع قناة على كيك، وإذا كانت لايف يفتح الصفحة بمتصفح حقيقي (Playwright) ويصوّر الشاشة، Claude يكتب تغريدة عنها، وينشرها على X.
+يفتح صفحة الستريمر بمتصفح، إذا لايف يصوّر الشاشة، Gemini يكتب تغريدة، وينشرها على X.
+يشتغل على GitHub Actions بدون سيرفر وبدون رصيد.
 
 ## 1) المفاتيح
 
-**Claude API:** https://console.anthropic.com ← API Keys ← Create Key (تحتاج تشحن رصيد صغير).
+**Gemini (مجاني):** https://aistudio.google.com/apikey ← Create API key.
 
 **X API:** https://developer.x.com
-1. سوِّ تطبيق (Project + App).
-2. من إعدادات التطبيق: User authentication settings ← خلها **Read and Write**.
-3. من Keys and tokens جيب 4 أشياء:
-   - API Key
-   - API Key Secret
-   - Access Token
-   - Access Token Secret
-   (مهم: ولّد Access Token **بعد** ما تغير الصلاحية إلى Read and Write.)
+1. سوِّ تطبيق.
+2. User authentication settings ← **Read and Write**.
+3. Keys and tokens: API Key، API Key Secret، Access Token، Access Token Secret
+   (ولّد Access Token **بعد** تغيير الصلاحية).
 
 ## 2) GitHub
-ارفع كل الملفات في مستودع جديد (Private أفضل). لا ترفع ملف `.env` أبدًا.
+- سوِّ مستودع **Public** (مهم: دقايق Actions مجانية بلا حد للمستودعات العامة. مفاتيحك آمنة لأنها في Secrets).
+- ارفع كل الملفات (انتبه يرفع مجلد `.github`).
 
-## 3) Railway
-1. New Project ← Deploy from GitHub repo ← اختر المستودع.
-2. من تبويب **Variables** أضف:
+## 3) الإعدادات
+في المستودع: Settings ← Secrets and variables ← Actions
 
-| الاسم | القيمة |
-|---|---|
-| KICK_CHANNEL | رابط أو اسم القناة |
-| INTERVAL_MINUTES | 5 أو 10 أو 30 |
-| MAX_TWEETS_PER_DAY | 30 |
-| DRY_RUN | true (للتجربة) |
-| ANTHROPIC_API_KEY | مفتاح Claude |
-| X_API_KEY | ... |
-| X_API_SECRET | ... |
-| X_ACCESS_TOKEN | ... |
-| X_ACCESS_SECRET | ... |
+**تبويب Secrets** (New repository secret):
+`GEMINI_API_KEY` ، `X_API_KEY` ، `X_API_SECRET` ، `X_ACCESS_TOKEN` ، `X_ACCESS_SECRET`
 
-3. شوف **Logs**. إذا طلعت التغريدات صح، غيّر `DRY_RUN` إلى `false` وبيبدأ ينشر فعليًا.
+**تبويب Variables:**
+- `KICK_CHANNEL` = رابط أو اسم القناة
+- `DRY_RUN` = true (للتجربة، بعدها false)
+
+## 4) التشغيل
+تبويب **Actions** ← kick-bot ← **Run workflow** للتجربة. شوف الـ log، وإذا التغريدة طلعت حلوة غيّر `DRY_RUN` إلى `false`.
+بعدها يشتغل تلقائيًا كل 30 دقيقة (تعدّل الفترة من ملف `.github/workflows/bot.yml`).
 
 ## ملاحظات
-- كل 5 دقايق = حوالي 8,600 تغريدة بالشهر، وهذا فوق حدود X المجانية. الأفضل 30 دقيقة.
-- لو تبي تصوير البث بس بدون الشات والصفحة، أضف متغير `SCREENSHOT_MODE=video`.
-- أول تشغيل على Railway يطول شوي لأنه يحمّل المتصفح، والبوت يستهلك رام أكثر من النسخة السابقة.
-- لتغيير الأسلوب أضف متغير `TWEET_STYLE` بوصف الأسلوب اللي تبيه.
+- GitHub ما يضمن الدقة: أحيانًا يتأخر التشغيل بضع دقايق، وأقل فترة 5 دقايق.
+- X API المجاني محدود بعدد التغريدات الشهرية، فخلك على 30 دقيقة.
+- ممكن تستخدم Claude بدل Gemini: `LLM_PROVIDER=claude` مع `ANTHROPIC_API_KEY` (مدفوع).
+- نسخة Railway للتشغيل المستمر ما زالت تشتغل بنفس الكود (بدون `RUN_ONCE`).

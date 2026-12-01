@@ -5,7 +5,7 @@ import base64
 import logging
 from datetime import datetime, timezone
 
-import anthropic
+import requests
 import tweepy
 from playwright.sync_api import sync_playwright
 
@@ -16,7 +16,10 @@ log = logging.getLogger("kickbot")
 KICK_CHANNEL = os.environ["KICK_CHANNEL"]
 INTERVAL_MINUTES = int(os.getenv("INTERVAL_MINUTES", "30"))
 MAX_TWEETS_PER_DAY = int(os.getenv("MAX_TWEETS_PER_DAY", "30"))
+LLM_PROVIDER = os.getenv("LLM_PROVIDER", "gemini")  # gemini (مجاني) أو claude
 CLAUDE_MODEL = os.getenv("CLAUDE_MODEL", "claude-sonnet-5-5")
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+RUN_ONCE = os.getenv("RUN_ONCE", "false").lower() == "true"  # لـ GitHub Actions
 DRY_RUN = os.getenv("DRY_RUN", "false").lower() == "true"
 SCREENSHOT_MODE = os.getenv("SCREENSHOT_MODE", "page")  # page = الصفحة كاملة، video = البث بس
 
@@ -43,7 +46,6 @@ SLUG = get_slug(KICK_CHANNEL)
 CHANNEL_URL = f"https://kick.com/{SLUG}"
 IMG_PATH = "/tmp/screen.jpg"
 
-claude = anthropic.Anthropic()  # يقرأ ANTHROPIC_API_KEY تلقائيًا
 
 
 def x_clients():
@@ -114,20 +116,40 @@ def write_tweet(title: str, category: str) -> str:
         f"عنوان البث: {title}\nالقسم: {category}\n\n"
         f"تغريداتك السابقة (لا تكررها):\n{history}"
     )
-    resp = claude.messages.create(
-        model=CLAUDE_MODEL,
-        max_tokens=400,
-        system=SYSTEM_PROMPT,
-        messages=[{
-            "role": "user",
-            "content": [
-                {"type": "image", "source": {
-                    "type": "base64", "media_type": "image/jpeg", "data": img_b64}},
-                {"type": "text", "text": text},
-            ],
-        }],
-    )
-    return resp.content[0].text.strip().strip('"')[:250]
+
+    if LLM_PROVIDER == "claude":
+        import anthropic
+        resp = anthropic.Anthropic().messages.create(
+            model=CLAUDE_MODEL,
+            max_tokens=400,
+            system=SYSTEM_PROMPT,
+            messages=[{
+                "role": "user",
+                "content": [
+                    {"type": "image", "source": {
+                        "type": "base64", "media_type": "image/jpeg", "data": img_b64}},
+                    {"type": "text", "text": text},
+                ],
+            }],
+        )
+        out = resp.content[0].text
+    else:
+        r = requests.post(
+            f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent",
+            params={"key": os.environ["GEMINI_API_KEY"]},
+            json={
+                "system_instruction": {"parts": [{"text": SYSTEM_PROMPT}]},
+                "contents": [{"parts": [
+                    {"inline_data": {"mime_type": "image/jpeg", "data": img_b64}},
+                    {"text": text},
+                ]}],
+            },
+            timeout=60,
+        )
+        r.raise_for_status()
+        out = r.json()["candidates"][0]["content"]["parts"][0]["text"]
+
+    return out.strip().strip('"')[:250]
 
 
 tweets_today = 0
@@ -167,6 +189,9 @@ def run_once():
 
 
 if __name__ == "__main__":
+    if RUN_ONCE:
+        run_once()
+        raise SystemExit(0)
     log.info("بدأ البوت على قناة %s كل %s دقيقة", SLUG, INTERVAL_MINUTES)
     while True:
         try:
